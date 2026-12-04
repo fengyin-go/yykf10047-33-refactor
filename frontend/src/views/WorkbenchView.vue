@@ -56,6 +56,8 @@
               class="link"
               type="button"
               :data-testid="`action-${row.id}-${action}`"
+              :disabled="isActionPending(row.id, action)"
+              :aria-busy="isActionPending(row.id, action)"
               @click="runAction(action, row)"
             >
               {{ action }}
@@ -94,101 +96,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-
-import {
-  createEntry,
-  downloadEntries,
-  listEntries,
-  moduleMeta,
-  runAction as applyAction,
-} from '@/api/backend-service'
-import type { EntryRow } from '@/data/types'
+import { useWorkbench } from '@/workbench/useWorkbench'
 
 const props = defineProps<{ moduleKey: string }>()
-const meta = moduleMeta(props.moduleKey)
-const rows = ref<EntryRow[]>([])
-const total = ref(0)
-const errorMessage = ref('')
-const filters = ref<Record<string, string>>({})
-const filterFields = meta.fields.slice(0, 3)
-const showCreate = ref(false)
-const creating = ref(false)
-const createValues = ref<Record<string, string>>({})
-const stats = computed(() => [
-  { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
-  {
-    label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
-  },
-])
-const statusSummary = computed(() =>
-  meta.statuses.map((status) => ({
-    status,
-    count: rows.value.filter((row) => String(row.status) === status).length,
-  })),
-)
 
-function resetFilters() {
-  filters.value = {}
-  void reload()
-}
-
-async function exportRows() {
-  errorMessage.value = ''
-  try {
-    await downloadEntries(meta.key, filters.value)
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '导出失败'
-  }
-}
-
-function openCreate() {
-  createValues.value = Object.fromEntries(meta.fields.map((field) => [field, '']))
-  errorMessage.value = ''
-  showCreate.value = true
-}
-
-async function submitCreate() {
-  creating.value = true
-  errorMessage.value = ''
-  try {
-    const result = await createEntry(meta.key, createValues.value)
-    if (!result.ok) throw new Error(result.message)
-    showCreate.value = false
-    await reload()
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '登记失败'
-  } finally {
-    creating.value = false
-  }
-}
-
-async function runAction(action: string, row: EntryRow) {
-  errorMessage.value = ''
-  try {
-    const result = await applyAction(meta.key, Number(row.id), action)
-    if (!result.ok) throw new Error(result.message)
-    await reload()
-  } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : '操作失败'
-  }
-}
-
-let requestNumber = 0
-async function reload() {
-  const current = ++requestNumber
-  errorMessage.value = ''
-  try {
-    const payload = await listEntries(meta.key, filters.value)
-    if (current !== requestNumber) return
-    rows.value = payload.items
-    total.value = payload.total
-  } catch (error) {
-    if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
-  }
-}
-
-onMounted(reload)
+const {
+  meta,
+  rows,
+  total,
+  errorMessage,
+  filters,
+  filterFields,
+  showCreate,
+  creating,
+  createValues,
+  stats,
+  statusSummary,
+  isActionPending,
+  resetFilters,
+  exportRows,
+  openCreate,
+  submitCreate,
+  runAction,
+  reload,
+} = useWorkbench(props.moduleKey)
 </script>

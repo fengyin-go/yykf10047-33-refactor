@@ -31,6 +31,8 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  /** 动作落库后的权威行，回执识别后可直接用于核验真实状态 */
+  entry?: EntryRow | null
 }
 
 export type OverviewResult = {

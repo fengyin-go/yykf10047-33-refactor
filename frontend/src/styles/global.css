@@ -154,6 +154,11 @@ h2 {
   opacity: 0.58;
   cursor: wait;
 }
+.link:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  text-decoration: none;
+}
 .filter-bar {
   background: #fff;
   border: 1px solid var(--border);
